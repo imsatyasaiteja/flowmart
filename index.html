@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="flowshield-page-type" content="home">
+    <meta name="flowshield-sensitivity" content="public">
+    <title>FlowMart</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="FlowMart home">
+        <span class="brand-mark">FM</span>
+        <span>FlowMart</span>
+      </a>
+      <form class="search" action="/search" method="get" data-telemetry-action="search">
+        <label class="sr-only" for="q">Search products</label>
+        <input id="q" name="q" type="search" autocomplete="off" placeholder="Search keyboards, cameras, bags">
+        <button type="submit">Search</button>
+      </form>
+      <nav class="nav" aria-label="Primary navigation">  
+        <a href="/category/electronics">Electronics</a>
+        <a href="/category/home-office">Home Office</a>
+        <a href="/category/travel">Travel</a>
+        <a href="/cart" data-depth="cart">Cart</a>
+        <a href="/login" data-depth="login">Login</a>
+      </nav>
+    </header>
+
+    <main id="app" class="app" tabindex="-1">
+      <noscript>
+        <section class="section">
+          <h1>FlowMart</h1>
+          <p>This prototype needs JavaScript enabled to render product routes and emit browser telemetry</p>
+        </section>
+      </noscript>
+    </main>
+
+    <footer class="footer">
+      <span>FlowMart for FlowShield</span>
+      <span><b>CS5321 Network Security</b></span>
+      <span> Final Project </span>
+      <br>
+      <a href="/privacy">Privacy</a>
+      <a href="/support">Support</a>
+      <a href="/admin/price-feed" data-sensitive="true">Price feed</a>
+    </footer>
+  </body>
+</html>

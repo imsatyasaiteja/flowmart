@@ -1,0 +1,21 @@
+# This file is for standalone clustering-engine development only.
+# For the full FlowShield stack, use docker-compose.yaml at the repo root.
+services:
+  clustering-engine:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - WRITE_CAPABILITIES_TO_REDIS=false
+
+  redis:
+    hostname: redis
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

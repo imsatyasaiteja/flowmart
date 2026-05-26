@@ -1,0 +1,2 @@
+redis[hiredis]==5.0.4
+aiohttp==3.9.5

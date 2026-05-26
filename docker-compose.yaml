@@ -1,0 +1,130 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  policy_engine:
+    build:
+      context: ./policy_engine
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - TOKEN_SECRET=${TOKEN_SECRET:-flowshield-dev-secret-change-in-prod}
+      - LOG_LEVEL=INFO
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  correlation:
+    build:
+      context: ./correlation
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - CYCLE_SECONDS=5
+      - MIN_MEAN_SIM=0.85
+      - MAX_MEAN_TRUST=60.0
+      - MIN_CLUSTER_SIZE=5
+      - SESSION_ACTIVE_WINDOW=300
+      - CLUSTERING_ENGINE_URL=http://clustering_engine:8000
+      - TRIGGER_DBSCAN=true
+      - LOG_LEVEL=INFO
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  clustering_engine:
+    build:
+      context: ./clustering-engine
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - WRITE_CAPABILITIES_TO_REDIS=true
+      # Disable self-triggering — correlation worker drives DBSCAN cycles
+      - CLUSTERING_ASSIGNMENT_INTERVAL_SECONDS=0
+    ports:
+      - "8001:8000"
+    volumes:
+      - clustering_data:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nginx:
+    build:
+      context: ./nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
+      - ./nginx/lua:/usr/local/openresty/nginx/lua:ro
+      # Serve FlowMart static files directly
+      - ./index.html:/usr/local/openresty/nginx/html/index.html:ro
+      - ./app.js:/usr/local/openresty/nginx/html/app.js:ro
+      - ./styles.css:/usr/local/openresty/nginx/html/styles.css:ro
+      - ./assets:/usr/local/openresty/nginx/html/assets:ro
+      - ./logs:/var/log/flowshield
+    depends_on:
+      policy_engine:
+        condition: service_healthy
+      clustering_engine:
+        condition: service_healthy
+    environment:
+      - POLICY_ENGINE_URL=http://policy_engine:8000
+
+  bot:
+    build:
+      context: ./traffic-simulators/browser-bot
+    command: ["python", "-u", "bot.py"]
+    environment:
+      - TARGET_URL=http://nginx
+      - BOT_INTERVAL=2.0
+      - BOT_JITTER=0.1
+      # BOT_UA_SEED: omit for Playwright default UA (all bots same fingerprint = swarm detected fast)
+      # Set to 0-7 to pick from UA pool — different values = different fingerprint buckets (tests DBSCAN path)
+    depends_on:
+      nginx:
+        condition: service_started
+    deploy:
+      replicas: 0        # scale up manually: docker compose up --scale bot=15 -d
+    restart: "no"
+
+  legit:
+    build:
+      context: ./traffic-simulators/browser-bot
+    command: ["python", "-u", "legit.py"]
+    environment:
+      - TARGET_URL=http://nginx
+      - THINK_TIME_MU=3.0
+      - THINK_TIME_SIGMA=1.2
+    depends_on:
+      nginx:
+        condition: service_started
+    deploy:
+      replicas: 0        # scale up manually: docker compose up --scale legit=5 -d
+    restart: "no"
+
+volumes:
+  redis_data:
+  clustering_data:
